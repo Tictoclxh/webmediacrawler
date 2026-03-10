@@ -123,6 +123,50 @@
         .hidden {
             display: none;
         }
+        .results-section {
+            margin-top: 20px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background-color: #f8f9fa;
+        }
+        .results-list {
+            margin-top: 10px;
+        }
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px;
+            border-bottom: 1px solid #eee;
+        }
+        .result-item:last-child {
+            border-bottom: none;
+        }
+        .result-info {
+            flex-grow: 1;
+        }
+        .result-name {
+            font-weight: bold;
+            color: #007bff;
+        }
+        .result-details {
+            font-size: 12px;
+            color: #666;
+            margin-top: 3px;
+        }
+        .download-btn {
+            background-color: #28a745;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .download-btn:hover {
+            background-color: #218838;
+        }
     </style>
 </head>
 <body>
@@ -223,6 +267,13 @@
         </div>
         <h3>实时日志</h3>
         <div id="logs" class="logs-container"></div>
+        
+        <!-- Results Download Section -->
+        <h3>爬取结果</h3>
+        <div id="resultsSection" class="results-section">
+            <button id="refreshResultsBtn" onclick="refreshResultFiles()">刷新结果文件</button>
+            <div id="resultsList" class="results-list"></div>
+        </div>
     </div>
 
     <script>
@@ -230,8 +281,10 @@
         document.addEventListener('DOMContentLoaded', function() {
             getStatus();
             getLogs();
+            refreshResultFiles(); // 刷新结果文件列表
             setInterval(getStatus, 2000);  // 每2秒更新一次状态
             setInterval(getLogs, 1000);    // 每1秒更新一次日志
+            setInterval(refreshResultFiles, 30000); // 每30秒自动刷新结果文件列表
         });
 
         function toggleFields() {
@@ -488,6 +541,55 @@
                 verifyBtn.textContent = '提交验证码';
                 alert('验证码提交失败: ' + error);
             });
+        }
+
+        // Function to refresh result files list
+        function refreshResultFiles() {
+            fetch('/results/')
+            .then(response => response.json())
+            .then(data => {
+                const resultsList = document.getElementById('resultsList');
+                
+                if (data.files && data.files.length > 0) {
+                    resultsList.innerHTML = '';
+                    
+                    data.files.forEach(file => {
+                        const resultItem = document.createElement('div');
+                        resultItem.className = 'result-item';
+                        
+                        // Format file size
+                        const fileSizeKB = Math.round(file.size / 1024);
+                        
+                        resultItem.innerHTML = `
+                            <div class="result-info">
+                                <div class="result-name">${file.name}</div>
+                                <div class="result-details">大小: ${fileSizeKB} KB | 修改时间: ${file.modified}</div>
+                            </div>
+                            <button class="download-btn" onclick="downloadFile('${encodeURIComponent(file.path)}')">下载</button>
+                        `;
+                        
+                        resultsList.appendChild(resultItem);
+                    });
+                } else {
+                    resultsList.innerHTML = '<p>暂无结果文件</p>';
+                }
+            })
+            .catch(error => {
+                console.error('Error getting result files:', error);
+                const resultsList = document.getElementById('resultsList');
+                resultsList.innerHTML = '<p>获取结果文件失败</p>';
+            });
+        }
+
+        // Function to download a specific file
+        function downloadFile(filePath) {
+            // Create a temporary link element
+            const link = document.createElement('a');
+            link.href = `/download/${filePath}`;
+            link.target = '_blank'; // Open in new tab to avoid navigation
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
         }
 
         function getCookie(name) {

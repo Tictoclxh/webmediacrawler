@@ -1,5 +1,5 @@
 from django.shortcuts import render
-from django.http import JsonResponse
+from django.http import JsonResponse, FileResponse, HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 import json
@@ -12,6 +12,9 @@ import queue
 from datetime import datetime
 from enum import Enum
 from typing import Optional
+import mimetypes
+import shutil
+from pathlib import Path
 
 # Import our browser handler
 from .browser_handler import get_qr_code_handler
@@ -242,6 +245,9 @@ def start_crawler(request):
                 log_thread.daemon = True
                 log_thread.start()
                 
+                # Clean up old result files (keep only the 10 most recent)
+                cleanup_old_result_files(max_files=10)
+                
                 timestamp = datetime.now().strftime("%H:%M:%S")
                 log_entry = {
                     'id': len(logs) + 1,
@@ -352,6 +358,9 @@ def stop_crawler(request):
                 
                 crawler_status = "idle"
                 current_config = None
+                
+                # Clean up old result files (keep only the 10 most recent)
+                cleanup_old_result_files(max_files=10)
                 
                 return JsonResponse({'status': 'success', 'message': 'Crawler stopped successfully'})
             
@@ -530,3 +539,102 @@ def submit_verification_code(request):
             return JsonResponse({'status': 'error', 'message': str(e)})
     
     return JsonResponse({'status': 'error', 'message': 'Invalid request method'})
+
+def get_results_directory():
+    """Get the directory where crawler results are stored"""
+    # Default to data directory in MediaCrawler-tic project
+    results_dir = os.path.join(os.path.dirname(__file__), "..", "..", "MediaCrawler-tic", "data")
+    return results_dir
+
+def get_result_files(request):
+    """Get list of result files from the data directory"""
+    try:
+        results_dir = get_results_directory()
+        if not os.path.exists(results_dir):
+            return JsonResponse({'files': []})
+        
+        # Get all files in the results directory and subdirectories
+        result_files = []
+        for root, dirs, files in os.walk(results_dir):
+            for file in files:
+                if file.endswith(('.csv', '.json', '.jsonl', '.xlsx', '.db', '.sqlite')):
+                    file_path = os.path.relpath(os.path.join(root, file), results_dir)
+                    abs_path = os.path.join(results_dir, file_path)
+                    file_size = os.path.getsize(abs_path)
+                    mod_time = os.path.getmtime(abs_path)
+                    result_files.append({
+                        'name': file,
+                        'path': file_path,
+                        'size': file_size,
+                        'modified': datetime.fromtimestamp(mod_time).strftime('%Y-%m-%d %H:%M:%S'),
+                        'full_path': abs_path
+                    })
+        
+        # Sort files by modification time (newest first)
+        result_files.sort(key=lambda x: x['modified'], reverse=True)
+        
+        # Keep only the 10 most recent files
+        result_files = result_files[:10]
+        
+        return JsonResponse({'files': result_files})
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)})
+
+
+def download_result_file(request, file_path):
+    """Download a specific result file"""
+    try:
+        results_dir = get_results_directory()
+        full_file_path = os.path.join(results_dir, file_path)
+        
+        # Security check: ensure the file is within the results directory
+        if not full_file_path.startswith(os.path.abspath(results_dir)):
+            return JsonResponse({'status': 'error', 'message': 'Invalid file path'})
+        
+        if not os.path.exists(full_file_path):
+            return JsonResponse({'status': 'error', 'message': 'File not found'})
+        
+        # Determine the content type based on file extension
+        content_type, _ = mimetypes.guess_type(full_file_path)
+        if content_type is None:
+            content_type = 'application/octet-stream'
+        
+        response = FileResponse(
+            open(full_file_path, 'rb'),
+            content_type=content_type,
+            as_attachment=True,
+            filename=os.path.basename(full_file_path)
+        )
+        return response
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)})
+
+
+def cleanup_old_result_files(max_files=10):
+    """Remove old result files, keeping only the most recent ones"""
+    try:
+        results_dir = get_results_directory()
+        if not os.path.exists(results_dir):
+            return
+        
+        # Get all files in the results directory and subdirectories
+        all_files = []
+        for root, dirs, files in os.walk(results_dir):
+            for file in files:
+                if file.endswith(('.csv', '.json', '.jsonl', '.xlsx', '.db', '.sqlite')):
+                    file_path = os.path.join(root, file)
+                    mod_time = os.path.getmtime(file_path)
+                    all_files.append((file_path, mod_time))
+        
+        # Sort files by modification time (newest first)
+        all_files.sort(key=lambda x: x[1], reverse=True)
+        
+        # Remove files beyond the limit
+        for file_path, mod_time in all_files[max_files:]:
+            try:
+                os.remove(file_path)
+                print(f"Removed old result file: {file_path}")
+            except OSError as e:
+                print(f"Error removing file {file_path}: {e}")
+    except Exception as e:
+        print(f"Error during cleanup: {e}")
