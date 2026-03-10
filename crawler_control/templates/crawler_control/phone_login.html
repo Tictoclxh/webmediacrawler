@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>手机登录 - MediaCrawler</title>
+    <style>
+        body {
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .login-container {
+            max-width: 400px;
+            width: 100%;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h2 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #007cba;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #005a87;
+        }
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        .verification-section {
+            display: none;
+        }
+        .status {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 4px;
+            display: none;
+        }
+        .status.success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        .back-btn {
+            margin-top: 20px;
+            padding: 10px 20px;
+            background-color: #6c757d;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            width: auto;
+        }
+        .back-btn:hover {
+            background-color: #5a6268;
+        }
+        .countdown {
+            color: #6c757d;
+            font-size: 14px;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <h2>手机登录</h2>
+        
+        <div id="phoneSection">
+            <div class="form-group">
+                <label for="phoneNumber">手机号码:</label>
+                <input type="tel" id="phoneNumber" placeholder="请输入您的手机号码">
+            </div>
+            
+            <button id="sendCodeBtn">发送验证码</button>
+            
+            <div class="status" id="phoneStatus"></div>
+        </div>
+        
+        <div class="verification-section" id="verificationSection">
+            <div class="form-group">
+                <label for="verificationCode">验证码:</label>
+                <input type="text" id="verificationCode" placeholder="请输入验证码">
+            </div>
+            
+            <button id="verifyBtn">验证并登录</button>
+            
+            <div class="status" id="verificationStatus"></div>
+        </div>
+        
+        <button class="back-btn" onclick="location.href='/login/'">返回登录选项</button>
+    </div>
+
+    <script>
+        const phoneSection = document.getElementById('phoneSection');
+        const verificationSection = document.getElementById('verificationSection');
+        const phoneNumberInput = document.getElementById('phoneNumber');
+        const sendCodeBtn = document.getElementById('sendCodeBtn');
+        const verificationCodeInput = document.getElementById('verificationCode');
+        const verifyBtn = document.getElementById('verifyBtn');
+        const phoneStatus = document.getElementById('phoneStatus');
+        const verificationStatus = document.getElementById('verificationStatus');
+        
+        // Send verification code
+        sendCodeBtn.addEventListener('click', async () => {
+            const phoneNumber = phoneNumberInput.value.trim();
+            
+            if (!phoneNumber) {
+                phoneStatus.className = 'status error';
+                phoneStatus.textContent = '请输入手机号码';
+                return;
+            }
+            
+            // Disable button and show countdown
+            sendCodeBtn.disabled = true;
+            let count = 60;
+            const originalText = sendCodeBtn.textContent;
+            sendCodeBtn.innerHTML = `重新发送(${count}秒)`;
+            
+            const countdown = setInterval(() => {
+                count--;
+                sendCodeBtn.innerHTML = `重新发送(${count}秒)`;
+                if (count <= 0) {
+                    clearInterval(countdown);
+                    sendCodeBtn.disabled = false;
+                    sendCodeBtn.textContent = originalText;
+                }
+            }, 1000);
+            
+            try {
+                const formData = new FormData();
+                formData.append('phone_number', phoneNumber);
+                
+                const response = await fetch('/login/phone/', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                // Check if response is JSON
+                const contentType = response.headers.get('content-type');
+                if(contentType && contentType.includes('application/json')) {
+                    const data = await response.json();
+                    
+                    if (data.status === 'success') {
+                        phoneStatus.className = 'status success';
+                        phoneStatus.textContent = data.message;
+                        
+                        // Show verification section
+                        setTimeout(() => {
+                            phoneSection.style.display = 'none';
+                            verificationSection.style.display = 'block';
+                        }, 1000);
+                    } else {
+                        phoneStatus.className = 'status error';
+                        phoneStatus.textContent = data.message;
+                        
+                        // Reset button
+                        clearInterval(countdown);
+                        sendCodeBtn.disabled = false;
+                        sendCodeBtn.textContent = originalText;
+                    }
+                } else {
+                    // If not JSON, read as text and show error
+                    const text = await response.text();
+                    phoneStatus.className = 'status error';
+                    phoneStatus.innerHTML = `服务器返回非JSON数据 - ${text.substring(0, 100)}...`;
+                    
+                    // Reset button
+                    clearInterval(countdown);
+                    sendCodeBtn.disabled = false;
+                    sendCodeBtn.textContent = originalText;
+                }
+            } catch (error) {
+                phoneStatus.className = 'status error';
+                phoneStatus.textContent = `错误: ${error.message}`;
+                
+                // Reset button
+                clearInterval(countdown);
+                sendCodeBtn.disabled = false;
+                sendCodeBtn.textContent = originalText;
+            }
+        });
+        
+        // Verify code and login
+        verifyBtn.addEventListener('click', async () => {
+            const phoneNumber = phoneNumberInput.value.trim();
+            const verificationCode = verificationCodeInput.value.trim();
+            
+            if (!verificationCode) {
+                verificationStatus.className = 'status error';
+                verificationStatus.textContent = '请输入验证码';
+                return;
+            }
+            
+            verifyBtn.disabled = true;
+            verifyBtn.textContent = '验证中...';
+            
+            try {
+                const formData = new FormData();
+                formData.append('phone_number', phoneNumber);
+                formData.append('verification_code', verificationCode);
+                
+                const response = await fetch('/login/phone/', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                // Check if response is JSON
+                const contentType = response.headers.get('content-type');
+                if(contentType && contentType.includes('application/json')) {
+                    const data = await response.json();
+                    
+                    if (data.status === 'success') {
+                        verificationStatus.className = 'status success';
+                        verificationStatus.innerHTML = '验证成功！正在跳转到仪表盘...';
+                        
+                        // Redirect after a delay
+                        setTimeout(() => {
+                            window.location.href = '/';
+                        }, 2000);
+                    } else {
+                        verificationStatus.className = 'status error';
+                        verificationStatus.textContent = data.message;
+                        verifyBtn.disabled = false;
+                        verifyBtn.textContent = '验证并登录';
+                    }
+                } else {
+                    // If not JSON, read as text and show error
+                    const text = await response.text();
+                    verificationStatus.className = 'status error';
+                    verificationStatus.innerHTML = `服务器返回非JSON数据 - ${text.substring(0, 100)}...`;
+                    verifyBtn.disabled = false;
+                    verifyBtn.textContent = '验证并登录';
+                }
+            } catch (error) {
+                verificationStatus.className = 'status error';
+                verificationStatus.textContent = `错误: ${error.message}`;
+                verifyBtn.disabled = false;
+                verifyBtn.textContent = '验证并登录';
+            }
+        });
+    </script>
+</body>
+</html>

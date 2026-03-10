@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediaCrawler 控制面板</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input, select, button {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        .status {
+            margin: 20px 0;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .status.running {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.stopped {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .status.error {
+            background-color: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        .logs-container {
+            height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            padding: 10px;
+            background-color: #f8f9fa;
+            margin-top: 20px;
+        }
+        .log-entry {
+            margin-bottom: 5px;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        .log-info { color: #007bff; }
+        .log-success { color: #28a745; }
+        .log-warning { color: #ffc107; }
+        .log-error { color: #dc3545; }
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .controls button {
+            width: auto;
+            flex: 1;
+        }
+        .config-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .qr-code-container {
+            text-align: center;
+            margin: 20px 0;
+            padding: 20px;
+            border: 2px dashed #007bff;
+            border-radius: 8px;
+            background-color: #f8f9fa;
+        }
+        .qr-code-image {
+            max-width: 200px;
+            max-height: 200px;
+            margin: 0 auto;
+            display: block;
+        }
+        .verification-form {
+            margin: 20px 0;
+            padding: 20px;
+            border: 2px solid #28a745;
+            border-radius: 8px;
+            background-color: #f8f9fa;
+        }
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>MediaCrawler 控制面板</h1>
+        <div class="controls">
+            <button id="startBtn" onclick="startCrawler()">启动爬虫</button>
+            <button id="stopBtn" onclick="stopCrawler()" disabled>停止爬虫</button>
+        </div>
+        <div id="status" class="status stopped">状态: 已停止</div>
+        <div class="config-section">
+            <div class="form-group">
+                <label for="platform">平台:</label>
+                <select id="platform">
+                    <option value="xhs">小红书 (Xiaohongshu)</option>
+                    <option value="dy">抖音 (Douyin)</option>
+                    <option value="ks">快手 (Kuaishou)</option>
+                    <option value="bili">哔哩哔哩 (Bilibili)</option>
+                    <option value="wb">微博 (Weibo)</option>
+                    <option value="tieba">百度贴吧 (Baidu Tieba)</option>
+                    <option value="zhihu">知乎 (Zhihu)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="loginType">登录类型:</label>
+                <select id="loginType" onchange="handleLoginTypeChange()">
+                    <option value="qrcode">二维码登录</option>
+                    <option value="phone">手机号登录</option>
+                    <option value="cookie">Cookie登录</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="crawlerType">爬取类型:</label>
+                <select id="crawlerType" onchange="toggleFields()">
+                    <option value="search">关键词搜索</option>
+                    <option value="detail">详情页爬取</option>
+                    <option value="creator">创作者内容</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="saveOption">保存格式:</label>
+                <select id="saveOption">
+                    <option value="csv">CSV</option>
+                    <option value="db">数据库</option>
+                    <option value="json">JSON</option>
+                    <option value="jsonl">JSONL</option>
+                    <option value="sqlite">SQLite</option>
+                    <option value="mongodb">MongoDB</option>
+                    <option value="excel">Excel</option>
+                </select>
+            </div>
+            <div class="form-group" id="keywordsField">
+                <label for="keywords">搜索关键词:</label>
+                <input type="text" id="keywords" placeholder="多个关键词用逗号分隔">
+            </div>
+            <div class="form-group" id="specifiedIdsField" style="display:none;">
+                <label for="specifiedIds">指定ID (多个ID用逗号分隔):</label>
+                <input type="text" id="specifiedIds" placeholder="item_id1,item_id2,...">
+            </div>
+            <div class="form-group" id="creatorIdsField" style="display:none;">
+                <label for="creatorIds">创作者ID (多个ID用逗号分隔):</label>
+                <input type="text" id="creatorIds" placeholder="creator_id1,creator_id2,...">
+            </div>
+            <div class="form-group">
+                <label for="startPage">起始页数:</label>
+                <input type="number" id="startPage" value="1" min="1">
+            </div>
+            <div class="form-group">
+                <label for="cookies">Cookies (可选):</label>
+                <input type="text" id="cookies" placeholder="session_id=abc123...">
+            </div>
+            <div class="form-group">
+                <label><input type="checkbox" id="enableComments"> 获取评论</label>
+            </div>
+            <div class="form-group">
+                <label><input type="checkbox" id="enableSubComments"> 获取子评论</label>
+            </div>
+            <div class="form-group">
+                <label><input type="checkbox" id="headless" checked> 无头模式</label>
+            </div>
+        </div>
+        <!-- QR Code Display Section -->
+        <div id="qrCodeSection" class="qr-code-container hidden">
+            <h3>登录二维码</h3>
+            <p>请使用对应平台的App扫描下方二维码完成登录</p>
+            <img id="qrCodeImage" class="qr-code-image" src="" alt="登录二维码">
+            <p id="qrCodeStatus">等待获取二维码...</p>
+        </div>
+        <!-- Phone Verification Section -->
+        <div id="verificationSection" class="verification-form hidden">
+            <h3>手机验证</h3>
+            <p>请输入收到的验证码以完成登录</p>
+            <div class="form-group">
+                <label for="verificationCode">验证码:</label>
+                <input type="text" id="verificationCode" placeholder="输入6位验证码" maxlength="6">
+            </div>
+            <button id="verifyBtn" onclick="submitVerificationCode()">提交验证码</button>
+        </div>
+        <h3>实时日志</h3>
+        <div id="logs" class="logs-container"></div>
+    </div>
+
+    <script>
+        // 页面加载完成后开始轮询状态和日志
+        document.addEventListener('DOMContentLoaded', function() {
+            getStatus();
+            getLogs();
+            setInterval(getStatus, 2000);  // 每2秒更新一次状态
+            setInterval(getLogs, 1000);    // 每1秒更新一次日志
+        });
+
+        function toggleFields() {
+            const crawlerType = document.getElementById('crawlerType').value;
+            const keywordsField = document.getElementById('keywordsField');
+            const specifiedIdsField = document.getElementById('specifiedIdsField');
+            const creatorIdsField = document.getElementById('creatorIdsField');
+
+            keywordsField.style.display = 'none';
+            specifiedIdsField.style.display = 'none';
+            creatorIdsField.style.display = 'none';
+
+            if (crawlerType === 'search') {
+                keywordsField.style.display = 'block';
+            } else if (crawlerType === 'detail') {
+                specifiedIdsField.style.display = 'block';
+            } else if (crawlerType === 'creator') {
+                creatorIdsField.style.display = 'block';
+            }
+        }
+
+        function handleLoginTypeChange() {
+            const loginType = document.getElementById('loginType').value;
+            const qrCodeSection = document.getElementById('qrCodeSection');
+            const verificationSection = document.getElementById('verificationSection');
+
+            // 隐藏所有特殊登录相关的UI元素
+            qrCodeSection.classList.add('hidden');
+            verificationSection.classList.add('hidden');
+        }
+
+        function startCrawler() {
+            const startBtn = document.getElementById('startBtn');
+            const stopBtn = document.getElementById('stopBtn');
+            const loginType = document.getElementById('loginType').value;
+            const qrCodeSection = document.getElementById('qrCodeSection');
+            const verificationSection = document.getElementById('verificationSection');
+            
+            startBtn.disabled = true;
+            startBtn.textContent = '启动中...';
+            
+            // 收集表单数据
+            const formData = new FormData();
+            formData.append('platform', document.getElementById('platform').value);
+            formData.append('login_type', document.getElementById('loginType').value);
+            formData.append('crawler_type', document.getElementById('crawlerType').value);
+            formData.append('save_option', document.getElementById('saveOption').value);
+            formData.append('start_page', document.getElementById('startPage').value);
+            formData.append('enable_comments', document.getElementById('enableComments').checked);
+            formData.append('enable_sub_comments', document.getElementById('enableSubComments').checked);
+            formData.append('cookies', document.getElementById('cookies').value);
+            formData.append('headless', document.getElementById('headless').checked);
+            
+            // 根据爬取类型添加相应字段
+            const crawlerType = document.getElementById('crawlerType').value;
+            if (crawlerType === 'search') {
+                formData.append('keywords', document.getElementById('keywords').value);
+            } else if (crawlerType === 'detail') {
+                formData.append('specified_ids', document.getElementById('specifiedIds').value);
+            } else if (crawlerType === 'creator') {
+                formData.append('creator_ids', document.getElementById('creatorIds').value);
+            }
+
+            fetch('/start/', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken')
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                startBtn.disabled = false;
+                startBtn.textContent = '启动爬虫';
+                if (data.status === 'success') {
+                    console.log('Crawler started successfully');
+                    stopBtn.disabled = false;
+                    
+                    // 如果是二维码登录，开始轮询二维码
+                    if (loginType === 'qrcode') {
+                        qrCodeSection.classList.remove('hidden');
+                        pollForQRCode(); // 开始轮询二维码
+                    }
+                } else {
+                    alert('启动失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                startBtn.disabled = false;
+                startBtn.textContent = '启动爬虫';
+                alert('启动失败: ' + error);
+            });
+        }
+
+        function stopCrawler() {
+            const startBtn = document.getElementById('startBtn');
+            const stopBtn = document.getElementById('stopBtn');
+            const qrCodeSection = document.getElementById('qrCodeSection');
+            const verificationSection = document.getElementById('verificationSection');
+            
+            stopBtn.disabled = true;
+            stopBtn.textContent = '停止中...';
+            
+            fetch('/stop/', {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken')
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                stopBtn.disabled = false;
+                stopBtn.textContent = '停止爬虫';
+                if (data.status === 'success') {
+                    console.log('Crawler stopped successfully');
+                    startBtn.disabled = false;
+                    // 隐藏登录相关UI
+                    qrCodeSection.classList.add('hidden');
+                    verificationSection.classList.add('hidden');
+                } else {
+                    alert('停止失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                stopBtn.disabled = false;
+                stopBtn.textContent = '停止爬虫';
+                alert('停止失败: ' + error);
+            });
+        }
+
+        function getStatus() {
+            fetch('/status/')
+            .then(response => response.json())
+            .then(data => {
+                const statusDiv = document.getElementById('status');
+                statusDiv.className = 'status';
+                if (data.status === 'running') {
+                    statusDiv.classList.add('running');
+                    statusDiv.textContent = `状态: 运行中 - 平台: ${data.platform || 'N/A'}, 类型: ${data.crawler_type || 'N/A'}`;
+                } else if (data.status === 'stopping') {
+                    statusDiv.classList.add('error');
+                    statusDiv.textContent = '状态: 正在停止';
+                } else {
+                    statusDiv.classList.add('stopped');
+                    statusDiv.textContent = '状态: 已停止';
+                }
+            })
+            .catch(error => {
+                console.error('Error getting status:', error);
+            });
+        }
+
+        function getLogs() {
+            fetch('/logs/?limit=100')
+            .then(response => response.json())
+            .then(data => {
+                const logsContainer = document.getElementById('logs');
+                logsContainer.innerHTML = '';
+                if (data.logs) {
+                    data.logs.forEach(log => {
+                        const logElement = document.createElement('div');
+                        logElement.className = `log-entry log-${log.level}`;
+                        logElement.textContent = `[${log.timestamp}] ${log.message}`;
+                        
+                        // 检查是否有关于需要二维码或手机验证的日志
+                        if (log.message.toLowerCase().includes('qrcode') && log.message.toLowerCase().includes('login')) {
+                            document.getElementById('qrCodeSection').classList.remove('hidden');
+                        }
+                        
+                        logsContainer.appendChild(logElement);
+                    });
+                    // 自动滚动到底部
+                    logsContainer.scrollTop = logsContainer.scrollHeight;
+                }
+            })
+            .catch(error => {
+                console.error('Error getting logs:', error);
+            });
+        }
+
+        // Function to poll for QR code
+        function pollForQRCode() {
+            const qrCodeImg = document.getElementById('qrCodeImage');
+            const qrCodeStatus = document.getElementById('qrCodeStatus');
+            const qrCodeSection = document.getElementById('qrCodeSection');
+
+            // Show the QR code section
+            qrCodeSection.classList.remove('hidden');
+
+            // Poll for QR code every 3 seconds
+            const qrPollingInterval = setInterval(() => {
+                fetch('/qr-code/')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        // Update the QR code image
+                        qrCodeImg.src = data.qr_code_data;
+                        qrCodeStatus.textContent = '请扫描上方二维码完成登录';
+                        
+                        // Stop polling once we get the QR code
+                        clearInterval(qrPollingInterval);
+                    } else {
+                        console.log('QR code not ready yet:', data.message);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error getting QR code:', error);
+                });
+            }, 3000); // Poll every 3 seconds
+        }
+
+        // Function to submit verification code
+        function submitVerificationCode() {
+            const verificationCodeInput = document.getElementById('verificationCode');
+            const verificationCode = verificationCodeInput.value.trim();
+            const verifyBtn = document.getElementById('verifyBtn');
+
+            if (!verificationCode) {
+                alert('请输入验证码');
+                return;
+            }
+
+            verifyBtn.disabled = true;
+            verifyBtn.textContent = '提交中...';
+
+            const formData = new FormData();
+            formData.append('verification_code', verificationCode);
+
+            fetch('/submit-verification-code/', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken')
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                verifyBtn.disabled = false;
+                verifyBtn.textContent = '提交验证码';
+
+                if (data.status === 'success') {
+                    alert('验证码提交成功！');
+                    document.getElementById('verificationSection').classList.add('hidden');
+                    verificationCodeInput.value = ''; // Clear the input field
+                } else {
+                    alert('验证码提交失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error submitting verification code:', error);
+                verifyBtn.disabled = false;
+                verifyBtn.textContent = '提交验证码';
+                alert('验证码提交失败: ' + error);
+            });
+        }
+
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+    </script>
+</body>
+</html>

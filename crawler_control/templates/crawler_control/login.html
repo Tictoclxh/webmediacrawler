@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - MediaCrawler</title>
+    <style>
+        body {
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .login-container {
+            max-width: 400px;
+            width: 100%;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h2 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 20px;
+        }
+        .login-option {
+            margin-bottom: 15px;
+        }
+        .login-option button {
+            width: 100%;
+            padding: 12px;
+            background-color: #007cba;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .login-option button:hover {
+            background-color: #005a87;
+        }
+        .divider {
+            text-align: center;
+            margin: 20px 0;
+            position: relative;
+            color: #999;
+        }
+        .divider::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background-color: #ddd;
+            z-index: 1;
+        }
+        .divider span {
+            position: relative;
+            z-index: 2;
+            background: white;
+            padding: 0 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <h2>登录到MediaCrawler</h2>
+        
+        <div class="login-option">
+            <button onclick="location.href='/login/qrcode/'">二维码登录</button>
+        </div>
+        
+        <div class="divider">
+            <span>或者</span>
+        </div>
+        
+        <div class="login-option">
+            <button onclick="location.href='/login/phone/'">手机登录</button>
+        </div>
+    </div>
+</body>
+</html>

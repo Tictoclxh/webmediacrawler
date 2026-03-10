@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>二维码登录 - MediaCrawler</title>
+    <style>
+        body {
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .login-container {
+            max-width: 400px;
+            width: 100%;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        h2 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+        .qrcode-container {
+            margin: 20px 0;
+            padding: 15px;
+            background-color: #f9f9f9;
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+        }
+        .qrcode-placeholder {
+            width: 200px;
+            height: 200px;
+            background-color: #fff;
+            border: 1px solid #ddd;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0 auto;
+        }
+        .qrcode-placeholder img {
+            max-width: 100%;
+            max-height: 100%;
+        }
+        .instructions {
+            margin: 20px 0;
+            color: #666;
+            line-height: 1.5;
+        }
+        .status {
+            margin-top: 20px;
+            padding: 10px;
+            border-radius: 4px;
+            display: none;
+        }
+        .status.success {
+            background-color: #d4edda;
+            color: #155724;
+            display: block;
+        }
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            display: block;
+        }
+        .back-btn {
+            margin-top: 20px;
+            padding: 10px 20px;
+            background-color: #6c757d;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .back-btn:hover {
+            background-color: #5a6268;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <h2>二维码登录</h2>
+        
+        <div class="instructions">
+            <p>请使用移动设备扫描下方二维码登录：</p>
+        </div>
+        
+        <div class="qrcode-container">
+            <div class="qrcode-placeholder" id="qrcodePlaceholder">
+                <!-- QR code will be displayed here -->
+                <p>正在加载二维码...</p>
+            </div>
+        </div>
+        
+        <div class="status" id="statusMessage"></div>
+        
+        <button class="back-btn" onclick="location.href='/login/'">返回登录选项</button>
+    </div>
+
+    <script>
+        // Function to fetch and display QR code
+        async function loadQRCode() {
+            try {
+                const response = await fetch('/login/qrcode/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (data.status === 'success') {
+                    // In a real implementation, we would display the actual QR code
+                    // For now, we'll simulate with a placeholder
+                    document.getElementById('qrcodePlaceholder').innerHTML = `
+                        <div style="display:flex;align-items:center;justify-content:center;height:200px;width:200px;font-size:12px;text-align:center;color:#999;">
+                            二维码将显示在此处<br>
+                            平台: ${document.location.search.split('platform=')[1] || 'xhs'}
+                        </div>
+                    `;
+                    
+                    // Check login status periodically
+                    checkLoginStatus();
+                } else {
+                    document.getElementById('statusMessage').className = 'status error';
+                    document.getElementById('statusMessage').textContent = data.message;
+                }
+            } catch (error) {
+                document.getElementById('statusMessage').className = 'status error';
+                document.getElementById('statusMessage').textContent = `加载二维码时出错: ${error.message}`;
+            }
+        }
+        
+        // Function to check login status
+        async function checkLoginStatus() {
+            // In a real implementation, this would poll the server to check if the QR code has been scanned
+            // For simulation purposes, we'll just show a message
+            setTimeout(() => {
+                document.getElementById('statusMessage').className = 'status success';
+                document.getElementById('statusMessage').innerHTML = '二维码扫描成功！正在跳转到仪表盘...';
+                
+                // Redirect after a delay
+                setTimeout(() => {
+                    window.location.href = '/';
+                }, 2000);
+            }, 5000);
+        }
+        
+        // Load QR code when page loads
+        window.onload = loadQRCode;
+    </script>
+</body>
+</html>
